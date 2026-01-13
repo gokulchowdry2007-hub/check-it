@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Check It - AI Verification Suite</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+tailwind.config = {
+    darkMode: "class",
+    theme: {
+        extend: {
+            colors: {
+                "primary": "#1337ec",
+                "background-light": "#f6f6f8",
+                "background-dark": "#101322",
+                "card-dark": "#1c1d27",
+                "border-dark": "#282b39",
+            },
+            fontFamily: { "display": ["Manrope", "sans-serif"] },
+        },
+    },
+}
+</script>
+<style>
+.scanner-line { position: absolute; top: 0; left: 0; width: 100%; height: 2px; background: #1337ec; box-shadow: 0 0 15px #1337ec, 0 0 30px #1337ec; animation: scan 3s linear infinite; z-index: 40; }
+@keyframes scan { 0%{top:0%;opacity:0} 10%{opacity:1} 90%{opacity:1} 100%{top:100%;opacity:0} }
+.grid-overlay { background-image: linear-gradient(rgba(19,55,236,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(19,55,236,0.1) 1px, transparent 1px); background-size:30px 30px;}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+</style>
+</head>
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-white font-display min-h-screen flex flex-col">
+
+<header class="sticky top-0 z-50 w-full border-b border-gray-200 dark:border-border-dark bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<div class="flex items-center justify-between h-16">
+<div class="flex items-center gap-3">
+<div class="flex items-center justify-center w-8 h-8 rounded bg-primary/20 text-primary">
+<span class="material-symbols-outlined text-[20px]">verified_user</span>
+</div>
+<span class="text-lg font-bold tracking-tight">Check It</span>
+</div>
+<div class="flex items-center gap-4">
+<div class="px-3 py-1 bg-green-500/10 text-green-500 rounded text-[10px] font-bold uppercase tracking-widest border border-green-500/20">System Online</div>
+</div>
+</div>
+</div>
+</header>
+
+<main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 w-full space-y-12">
+<section class="grid lg:grid-cols-2 gap-12 items-start">
+<div class="flex flex-col gap-6">
+<h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight">AI Forensic <span class="text-primary">Scanner</span></h1>
+<p class="text-slate-400 max-w-md">Upload or record media to check for synthetic artifacts, GAN patterns, and liveness inconsistencies.</p>
+
+<div class="flex flex-col sm:flex-row gap-4">
+<input type="file" id="mediaUpload" class="hidden" accept="image/*,video/*,audio/*" onchange="handleFileUpload(this)">
+<button onclick="document.getElementById('mediaUpload').click()" class="h-12 px-6 rounded-lg bg-primary text-white font-bold hover:bg-primary/90 transition-all flex items-center justify-center gap-2">
+<span class="material-symbols-outlined">upload_file</span> Upload Media
+</button>
+<button id="recordBtn" class="h-12 px-6 rounded-lg bg-green-500 text-white font-bold hover:bg-green-600 transition-all flex items-center justify-center gap-2">
+<span class="material-symbols-outlined">mic</span> Record Voice
+</button>
+</div>
+
+<div id="resultCard" class="bg-card-dark border border-border-dark p-6 rounded-2xl shadow-xl space-y-4">
+<div class="flex justify-between items-center">
+<span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Analysis Result</span>
+<span id="statusIcon" class="material-symbols-outlined text-slate-500">radar</span>
+</div>
+<div class="flex items-baseline gap-2">
+<span id="scoreText" class="text-4xl font-black text-white">0.0%</span>
+<span id="statusText" class="text-sm font-bold text-slate-500">STANDBY</span>
+</div>
+<div class="w-full bg-slate-800 rounded-full h-2">
+<div id="confidenceBar" class="bg-primary h-2 rounded-full w-0 transition-all duration-1000"></div>
+</div>
+</div>
+</div>
+
+<div class="bg-card-dark rounded-2xl overflow-hidden border border-border-dark shadow-2xl relative aspect-video lg:aspect-square flex flex-col" id="previewContainer">
+<div class="relative flex-grow bg-black flex items-center justify-center overflow-hidden">
+<img id="previewImg" class="absolute inset-0 w-full h-full object-cover opacity-60" src="https://images.unsplash.com/photo-1633332755192-727a05c4013d?q=80&w=1000&auto=format&fit=crop">
+<video id="previewVid" class="absolute inset-0 w-full h-full object-cover hidden" controls muted></video>
+<div id="scannerLine" class="scanner-line hidden"></div>
+<div class="absolute inset-0 grid-overlay opacity-20 pointer-events-none"></div>
+</div>
+<div class="bg-[#151725] border-t border-border-dark p-4">
+<div id="explanationText" class="text-xs text-slate-400 font-mono leading-relaxed">
+[SYSTEM]: Waiting for data stream...
+</div>
+</div>
+</div>
+</section>
+
+<section class="max-w-4xl mx-auto w-full">
+<div class="bg-card-dark border border-border-dark rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[500px]">
+<div class="p-4 bg-slate-900/50 border-b border-border-dark flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+<span class="text-sm font-bold text-white tracking-tight">AI Security Assistant</span>
+</div>
+<span class="text-[10px] text-slate-500 font-mono">v4.02-stable</span>
+</div>
+
+<div id="chatMessages" class="flex-1 p-6 overflow-y-auto space-y-4 no-scrollbar">
+<div class="flex gap-3">
+<div class="w-8 h-8 rounded bg-primary/20 text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-sm">smart_toy</span>
+</div>
+<div class="bg-slate-800/50 border border-border-dark p-3 rounded-2xl rounded-tl-none text-sm text-slate-300 max-w-[80%]">
+Hello! I am the Check It forensic assistant. Ask me about deepfake detection, face scan, or voice verification.
+</div>
+</div>
+</div>
+
+<div class="p-4 bg-slate-900/50 border-t border-border-dark">
+<form id="chatForm" class="flex gap-2">
+<input id="chatInput" type="text" placeholder="Ask about neural artifacts..." 
+class="flex-1 bg-background-dark border-border-dark rounded-lg text-sm px-4 py-3 focus:ring-primary focus:border-primary text-white">
+<button type="submit" class="w-12 h-12 bg-primary text-white rounded-lg flex items-center justify-center hover:bg-primary/90 transition-all">
+<span class="material-symbols-outlined">send</span>
+</button>
+</form>
+</div>
+</div>
+</section>
+</main>
+
+<script>
+const media = {
+    img: document.getElementById('previewImg'),
+    vid: document.getElementById('previewVid'),
+    scanner: document.getElementById('scannerLine'),
+    status: document.getElementById('statusText'),
+    score: document.getElementById('scoreText'),
+    bar: document.getElementById('confidenceBar'),
+    explanation: document.getElementById('explanationText'),
+    icon: document.getElementById('statusIcon')
+};
+
+// ------------------
+// Media / Voice Upload
+// ------------------
+async function handleFileUpload(input) {
+    if (!input.files.length) return;
+    const file = input.files[0];
+    const isVideo = file.type.startsWith('video');
+    const isImage = file.type.startsWith('image');
+    const isAudio = file.type.startsWith('audio');
+
+    media.scanner.classList.remove('hidden');
+    media.explanation.innerText = "[ANALYZING]: Processing file...";
+
+    if (isVideo) {
+        media.img.classList.add('hidden');
+        media.vid.classList.remove('hidden');
+        media.vid.src = URL.createObjectURL(file);
+        media.vid.play();
+    } else if (isImage) {
+        media.vid.classList.add('hidden');
+        media.img.classList.remove('hidden');
+        media.img.src = URL.createObjectURL(file);
+    } else if (isAudio) {
+        media.vid.classList.add('hidden');
+        media.img.classList.add('hidden');
+        const audio = document.createElement('audio');
+        audio.controls = true;
+        audio.src = URL.createObjectURL(file);
+        const container = document.getElementById('previewContainer');
+        container.innerHTML = "";
+        container.appendChild(audio);
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+        const response = await fetch("http://127.0.0.1:8000/analyze", { method: "POST", body: formData });
+        const data = await response.json();
+
+        media.scanner.classList.add('hidden');
+        media.score.innerText = `${data.score}%`;
+        media.bar.style.width = `${data.score}%`;
+        media.status.innerText = data.result;
+        media.status.className = `text-sm font-bold ${data.result === "REAL HUMAN" ? 'text-green-500' : 'text-red-500'}`;
+        media.icon.innerText = data.result === "REAL HUMAN" ? "verified" : "report";
+        media.icon.className = `material-symbols-outlined ${data.result === "REAL HUMAN" ? 'text-green-500' : 'text-red-500'}`;
+        media.explanation.innerText = data.explanation;
+
+        addBotMessage(`[AI]: ${data.explanation} (Score: ${data.score}%)`);
+
+    } catch (err) {
+        media.explanation.innerText = "[ERROR]: Failed to analyze the file.";
+        console.error(err);
+    }
+}
+
+// ------------------
+// Instant Voice Recording
+// ------------------
+let mediaRecorder, audioChunks = [];
+const recordBtn = document.getElementById("recordBtn");
+
+recordBtn.onclick = async () => {
+    if (recordBtn.dataset.recording === "true") {
+        mediaRecorder.stop();
+        recordBtn.dataset.recording = "false";
+        recordBtn.innerHTML = `<span class="material-symbols-outlined">mic</span> Record Voice`;
+    } else {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+
+        mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+        mediaRecorder.onstop = async () => {
+            const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+            const file = new File([audioBlob], 'voice.wav', { type: 'audio/wav' });
+            handleFileUpload({ files: [file] });
+        };
+
+        mediaRecorder.start();
+        recordBtn.dataset.recording = "true";
+        recordBtn.innerHTML = `<span class="material-symbols-outlined animate-pulse">mic</span> Recording...`;
+    }
+};
+
+// ------------------
+// Chatbot
+// ------------------
+const chatForm = document.getElementById('chatForm');
+const chatInput = document.getElementById('chatInput');
+const chatMessages = document.getElementById('chatMessages');
+
+function addMessage(text, isBot=false) {
+    const div = document.createElement('div');
+    div.className = `flex gap-3 ${isBot ? '' : 'flex-row-reverse'}`;
+    div.innerHTML = `
+    <div class="w-8 h-8 rounded ${isBot ? 'bg-primary/20 text-primary' : 'bg-slate-700 text-slate-300'} flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-sm">${isBot ? 'smart_toy' : 'person'}</span>
+    </div>
+    <div class="${isBot ? 'bg-slate-800/50 rounded-tl-none' : 'bg-primary rounded-tr-none text-white'} border border-border-dark p-3 rounded-2xl text-sm max-w-[80%]">
+        ${text}
+    </div>
+    `;
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function addBotMessage(text) { setTimeout(()=>addMessage(text,true),500); }
+
+async function sendChatMessage(msg){
+    try {
+        const res = await fetch("http://127.0.0.1:8000/chat",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({message: msg})
+        });
+        const data = await res.json();
+        addBotMessage(data.reply);
+    } catch(err){
+        addBotMessage("[ERROR]: Chat service unavailable.");
+    }
+}
+
+chatForm.onsubmit = (e)=>{
+    e.preventDefault();
+    const msg = chatInput.value.trim();
+    if(!msg) return;
+    addMessage(msg,false);
+    chatInput.value='';
+    sendChatMessage(msg);
+};
+</script>
+</body>
+</html>
